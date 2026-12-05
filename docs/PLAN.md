@@ -29,7 +29,7 @@ from a 9-year-old beginner up to strong adult players.
 3. Rating, puzzle choice, levels, streaks, daily goal, review of missed puzzles — done
 4. English/Romanian, phone layout, install and offline support — done
 5. Firebase: family login, progress sync between devices, family leaderboard — done
-6. Tournaments
+6. Tournaments — done
 
 ## Online accounts (step 5)
 
@@ -54,7 +54,9 @@ from a 9-year-old beginner up to strong adult players.
   from a few minutes up to 7 days (set in minutes, hours or days). Then invites players.
 - Each player's difficulty is fixed at their own rating when the tournament starts,
   and never goes lower: missing puzzles on purpose does not make them easier.
-- Each player gets a fixed sequence of puzzles chosen when the tournament starts.
+- Each player's lowest difficulty is their rating when the tournament is created (or their
+  rating when they first play, if higher). Puzzles are rated from that level -100 to +50.
+- Each player gets a fixed sequence of puzzles (same on every device).
   Reloading or abandoning a puzzle counts as a miss.
 - A wrong move is a miss and the player gets the next puzzle right away.
 - Score: 1 point per solved puzzle. Ties go to the better accuracy.

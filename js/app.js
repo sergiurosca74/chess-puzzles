@@ -8,6 +8,7 @@ import {play, setSoundEnabled} from "./sound.js"
 import {$, esc, pieceSvg, toast} from "./ui.js"
 import * as sync from "./sync.js"
 import {initAccountUI, showWelcome, switchTo, accountCard, renderFamily} from "./account-ui.js"
+import {initTournamentUI, onViewChange, fillTournamentsSlot} from "./tournament-ui.js"
 
 const SEEN_LIMIT = 10000
 
@@ -34,15 +35,18 @@ function profile() {
 
 function showView(name) {
     currentView = name
-    for (const v of ["welcome", "train", "progress", "family", "settings"]) {
-        $("view-" + v).hidden = v !== name
-    }
+    document.querySelectorAll("section.view").forEach(v => (v.hidden = v.id !== "view-" + name))
+    onViewChange(name)
     $("tabs").hidden = name === "welcome"
     $("playerChip").hidden = name === "welcome"
-    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === name))
+    const tab = name === "tournament" || name === "tplay" ? "family" : name
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === tab))
     if (name === "progress") renderProgress()
     if (name === "settings") renderSettings()
-    if (name === "family") renderFamily()
+    if (name === "family") {
+        renderFamily()
+        fillTournamentsSlot()
+    }
     if (name === "train") startTraining()
     window.scrollTo(0, 0)
 }
@@ -500,6 +504,7 @@ function init() {
     setSoundEnabled(prefs.sound)
     translateStatic()
     initAccountUI({showView, onPlayerReady, setLanguage: changeLanguage})
+    initTournamentUI({showView})
     setupTraining()
     document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)))
     $("playerChip").addEventListener("click", () => showView("settings"))

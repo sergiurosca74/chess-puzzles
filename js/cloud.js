@@ -235,3 +235,99 @@ export async function pullProfile(uid) {
         return {updated: d.updated || 0, profile: JSON.parse(d.data)}
     })
 }
+
+// ---------- tournaments ----------
+//   families/{code}/tournaments/{id}           {name, createdBy, createdByName, start, end, players, names, ratings}
+//   families/{code}/tournaments/{id}/entries/{uid}   {name, base, started, solved, lastSolved, updated}
+
+export async function createTournament(code, data) {
+    return guard(async () => {
+        const {m, db, auth} = await init()
+        const ref = m.doc(m.collection(db, "families", code, "tournaments"))
+        await m.setDoc(ref, {...data, createdBy: auth.currentUser.uid, created: Date.now()})
+        return ref.id
+    })
+}
+
+export async function listTournaments(code) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const snap = await m.getDocs(m.collection(db, "families", code, "tournaments"))
+        return snap.docs.map(d => ({id: d.id, ...d.data()}))
+    })
+}
+
+export async function getTournament(code, id) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const snap = await m.getDoc(m.doc(db, "families", code, "tournaments", id))
+        return snap.exists() ? {id, ...snap.data()} : null
+    })
+}
+
+export async function deleteTournament(code, id) {
+    return guard(async () => {
+        const {m, db} = await init()
+        await m.deleteDoc(m.doc(db, "families", code, "tournaments", id))
+    })
+}
+
+export async function listEntries(code, id) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const snap = await m.getDocs(m.collection(db, "families", code, "tournaments", id, "entries"))
+        return snap.docs.map(d => ({uid: d.id, ...d.data()}))
+    })
+}
+
+function entryRef(m, db, code, id) {
+    return m.doc(db, "families", code, "tournaments", id, "entries", fb.auth.currentUser.uid)
+}
+
+/**
+ * Start the player's next tournament puzzle (the first one creates their entry).
+ * Any earlier puzzle that was not solved stays missed. Returns the entry.
+ */
+export async function startTournamentPuzzle(code, id, {name, base}) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const ref = entryRef(m, db, code, id)
+        return m.runTransaction(db, async tx => {
+            const snap = await tx.get(ref)
+            let entry
+            if (!snap.exists()) {
+                entry = {name, base, started: 1, solved: 0, lastSolved: 0, updated: Date.now()}
+                tx.set(ref, entry)
+            } else {
+                const e = snap.data()
+                entry = {...e, started: e.started + 1, updated: Date.now()}
+                tx.set(ref, entry)
+            }
+            return entry
+        })
+    })
+}
+
+/** Count the current tournament puzzle as solved. Returns the entry. */
+export async function solveTournamentPuzzle(code, id) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const ref = entryRef(m, db, code, id)
+        return m.runTransaction(db, async tx => {
+            const snap = await tx.get(ref)
+            const e = snap.data()
+            if (e.lastSolved >= e.started) return e
+            const entry = {...e, solved: e.solved + 1, lastSolved: e.started, updated: Date.now()}
+            tx.set(ref, entry)
+            return entry
+        })
+    })
+}
+
+export async function getMyEntry(code, id) {
+    return guard(async () => {
+        const {m, db} = await init()
+        const snap = await m.getDoc(entryRef(m, db, code, id))
+        return snap.exists() ? snap.data() : null
+    })
+}

@@ -446,6 +446,7 @@ export async function renderFamily() {
                 <button type="button" class="btn small" id="familyRefresh">${t("refresh")}</button></div>
             <div id="familyList"><p class="muted">${t("loading")}</p></div>
         </div>
+        <div id="tournamentsSlot"></div>
         <p class="muted small">${t("codeLabel")}: <b class="family-code">${cloud.formatCode(p.family)}</b></p>`
     $("familyRefresh").addEventListener("click", () => loadFamilyList(p))
     await sync.push().catch(() => {})

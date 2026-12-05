@@ -60,6 +60,29 @@
     <!-- Family board -->
     <section id="view-family" class="view page" hidden></section>
 
+    <!-- A tournament: new tournament form or standings (js/tournament-ui.js) -->
+    <section id="view-tournament" class="view page" hidden></section>
+
+    <!-- Playing a tournament -->
+    <section id="view-tplay" class="view train" hidden>
+        <div class="stats-bar">
+            <div class="stat tname"><small data-t="tournament"></small><b id="tName"></b></div>
+            <div class="stat"><small data-t="tTimeLeft"></small><b id="tTimeLeft"></b></div>
+            <div class="stat"><small data-t="tScore"></small><b><span id="tScore">0</span><span class="of">/<span id="tCount">0</span></span></b></div>
+        </div>
+        <div class="train-main">
+            <div class="board-wrap"><div id="tBoard"></div></div>
+            <div class="side">
+                <div class="status" id="tStatus"></div>
+                <div class="buttons">
+                    <button class="btn" id="tLeaveBtn" type="button" data-t="tLeave"></button>
+                    <button class="btn primary" id="tNextBtn" type="button" hidden></button>
+                </div>
+                <p class="muted small" data-t="tLeaveWarning"></p>
+            </div>
+        </div>
+    </section>
+
     <!-- Settings -->
     <section id="view-settings" class="view page" hidden></section>
 

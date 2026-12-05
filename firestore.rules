@@ -36,6 +36,78 @@ service cloud.firestore {
           && request.resource.data.rating is int;
         allow delete: if signedIn() && request.auth.uid == uid;
       }
+
+      // A tournament. Any family member can create one; only its creator can cancel it.
+      // `ratings` holds each player's rating when it was created: their lowest difficulty.
+      match /tournaments/{tid} {
+        allow read: if true;
+        allow create: if signedIn()
+          && exists(/databases/$(database)/documents/families/$(code)/members/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['name', 'createdBy', 'createdByName', 'start', 'end', 'players', 'names', 'ratings', 'created'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.start is int
+          && request.resource.data.end is int
+          && request.resource.data.end > request.resource.data.start
+          && request.resource.data.end - request.resource.data.start <= 7 * 86400000 + 60000
+          && request.resource.data.end > request.time.toMillis()
+          && request.resource.data.players is list
+          && request.resource.data.players.size() >= 1
+          && request.resource.data.players.size() <= 30
+          && request.resource.data.ratings is map
+          && request.resource.data.names is map;
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+        // A player's score. It can only move forward one step at a time, while the tournament runs:
+        // start the next puzzle (started + 1), or solve the current one once (solved + 1).
+        match /entries/{uid} {
+          function tour() {
+            return get(/databases/$(database)/documents/families/$(code)/tournaments/$(tid)).data;
+          }
+          function now() {
+            return request.time.toMillis();
+          }
+          function shape() {
+            return request.resource.data.keys().hasOnly(['name', 'base', 'started', 'solved', 'lastSolved', 'updated']);
+          }
+
+          allow read: if true;
+          allow create: if signedIn()
+            && request.auth.uid == uid
+            && shape()
+            && uid in tour().players
+            && now() >= tour().start
+            && now() <= tour().end
+            && request.resource.data.name is string
+            && request.resource.data.base is int
+            && request.resource.data.base >= tour().ratings[uid]
+            && request.resource.data.started == 1
+            && request.resource.data.solved == 0
+            && request.resource.data.lastSolved == 0;
+          allow update: if signedIn()
+            && request.auth.uid == uid
+            && shape()
+            && request.resource.data.name == resource.data.name
+            && request.resource.data.base == resource.data.base
+            && (
+              (now() >= tour().start
+                && now() <= tour().end
+                && request.resource.data.started == resource.data.started + 1
+                && request.resource.data.solved == resource.data.solved
+                && request.resource.data.lastSolved == resource.data.lastSolved)
+              ||
+              (now() <= tour().end + 60000
+                && resource.data.lastSolved < resource.data.started
+                && request.resource.data.started == resource.data.started
+                && request.resource.data.solved == resource.data.solved + 1
+                && request.resource.data.lastSolved == resource.data.started)
+            );
+          allow delete: if false;
+        }
+      }
     }
 
     // A player's full progress: only they can read or change it.

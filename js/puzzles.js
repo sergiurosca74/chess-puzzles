@@ -74,3 +74,71 @@ export function preload(rating) {
         }
     }).catch(() => {})
 }
+
+// ---------- tournament sequences ----------
+
+const rangeCache = new Map()
+
+/**
+ * All puzzles rated from `lo` up, in a fixed order. If there are few, the range grows
+ * upwards only, so a tournament never gives easier puzzles than `lo`.
+ */
+async function puzzlesFrom(lo, hi) {
+    const key = lo + ":" + hi
+    if (rangeCache.has(key)) return rangeCache.get(key)
+    const index = await loadIndex()
+    const top = Math.max(...index.bins.map(b => b.bin)) * 100 + 99
+    let list = []
+    for (let h = hi; list.length < 300 && h <= top + 100; h += 100) {
+        list = []
+        for (let b = Math.floor(lo / 100); b <= Math.floor(h / 100); b++) {
+            if (!index.bins.some(x => x.bin === b)) continue
+            for (const p of await loadBin(b)) {
+                if (p[3] >= lo && p[3] <= h) list.push(p)
+            }
+        }
+    }
+    rangeCache.set(key, list)
+    return list
+}
+
+function hashString(s) {
+    let h = 2166136261
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i)
+        h = Math.imul(h, 16777619)
+    }
+    return h >>> 0
+}
+
+function seededRandom(seed) {
+    let a = seed
+    return () => {
+        a = (a + 0x6D2B79F5) | 0
+        let t = Math.imul(a ^ (a >>> 15), 1 | a)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+}
+
+const orderCache = new Map()
+
+/**
+ * The n-th puzzle (from 1) of a tournament sequence: the same for the same seed,
+ * on every device. Puzzles are rated from base-100 to base+50.
+ */
+export async function sequencePuzzle(base, seed, n) {
+    const list = await puzzlesFrom(base - 100, base + 50)
+    const key = seed + "|" + list.length
+    let order = orderCache.get(key)
+    if (!order) {
+        const rnd = seededRandom(hashString(seed))
+        order = list.map((_, i) => i)
+        for (let i = order.length - 1; i > 0; i--) {
+            const j = Math.floor(rnd() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]]
+        }
+        orderCache.set(key, order)
+    }
+    return parsePuzzle(list[order[(n - 1) % order.length]])
+}

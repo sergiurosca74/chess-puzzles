@@ -365,3 +365,33 @@ dialog.small-dialog .pin-input {
 .board-list .who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .board-list .who small { color: var(--muted); }
 .board-list .score { font-weight: 800; font-size: 1.15rem; }
+
+/* ---------- tournaments ---------- */
+
+.tour-list { display: flex; flex-direction: column; gap: 6px; }
+.tour-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; font: inherit; color: var(--text); cursor: pointer;
+}
+.tour-row div { flex: 1; display: flex; flex-direction: column; }
+.tour-row small { color: var(--muted); }
+.tour-row .chev { font-size: 1.4rem; color: var(--muted); }
+.tour-dot { width: 10px; height: 10px; border-radius: 50%; background: #c9cfc6; flex: none; }
+.tour-row.running .tour-dot { background: var(--good); box-shadow: 0 0 0 4px var(--good-bg); }
+.tour-row.upcoming .tour-dot { background: var(--warn); }
+
+.tour-head { text-align: center; }
+.tour-phase { font-size: 1.3rem; font-weight: 800; margin: 0 0 4px; }
+.tour-head.running .tour-phase { color: var(--good); }
+.tour-head.upcoming .tour-phase { color: #9a6a00; }
+.tour-head .btn.big { margin-top: 10px; min-width: 200px; }
+
+.length-row { display: flex; gap: 8px; }
+.length-row input { width: 90px; }
+.length-row select { flex: 1; }
+#playerChecks .choice .piece-icon { width: 26px; height: 26px; }
+#playerChecks .choice span { flex: 1; }
+
+#view-tplay .stat.tname { flex: 2; }
+#view-tplay .stat.tname b { font-size: .95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-tplay .of { font-size: .8rem; color: var(--muted); font-weight: 600; }
