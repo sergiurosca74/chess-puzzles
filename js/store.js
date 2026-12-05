@@ -27,6 +27,12 @@ export function newProfile(name, rating) {
         seen: [],          // puzzle ids already shown
         review: [],        // missed puzzles to try again: {p, due, step}
         settings: {difficulty: "normal", goal: 10},
+        updated: Date.now(),  // last change, for sync between devices
+        // set once the player has an online account:
+        uid: null,            // Firebase user id (then also the profile id)
+        family: null,         // family code
+        familyName: null,
+        synced: 0,            // `updated` value that was last saved online
     }
 }
 
@@ -49,12 +55,32 @@ function load() {
     return emptyState()
 }
 
-export function save() {
+const listeners = []
+
+/** Called with the active profile after every change to it. */
+export function onChange(fn) {
+    listeners.push(fn)
+}
+
+function write() {
     try {
         localStorage.setItem(KEY, JSON.stringify(state))
     } catch (e) {
         console.warn("Could not save", e)
     }
+}
+
+/** Save after a change to the active player (or to the device preferences). */
+export function save({profileChanged = true} = {}) {
+    const p = activeProfile()
+    if (p && profileChanged) p.updated = Date.now()
+    write()
+    if (p && profileChanged) listeners.forEach(fn => fn(p))
+}
+
+/** Save without counting it as a change by the player (e.g. after a sync). */
+export function saveQuietly() {
+    write()
 }
 
 export function prefs() {
@@ -72,24 +98,38 @@ export function allProfiles() {
 export function addProfile(profile) {
     state.profiles[profile.id] = profile
     state.active = profile.id
-    save()
+    write()
+}
+
+/** Put a profile in place of another one (e.g. under its new online id, or as downloaded). */
+export function replaceProfile(oldId, profile) {
+    const wasActive = state.active === oldId
+    delete state.profiles[oldId]
+    state.profiles[profile.id] = profile
+    if (wasActive) state.active = profile.id
+    write()
+}
+
+export function getProfile(id) {
+    return state.profiles[id] || null
 }
 
 export function setActive(id) {
     if (state.profiles[id]) {
         state.active = id
-        save()
+        write()
     }
 }
 
 export function deleteProfile(id) {
     delete state.profiles[id]
     if (state.active === id) state.active = allProfiles()[0]?.id || null
-    save()
+    write()
 }
 
 export function exportProfile(profile) {
-    return JSON.stringify({type: "chess-puzzles-backup", version: 1, profile}, null, 1)
+    const {uid, family, familyName, synced, ...rest} = profile
+    return JSON.stringify({type: "chess-puzzles-backup", version: 1, profile: rest}, null, 1)
 }
 
 export function importProfile(text) {
@@ -97,7 +137,9 @@ export function importProfile(text) {
     if (data?.type !== "chess-puzzles-backup" || !data.profile?.id || typeof data.profile.rating !== "number") {
         throw new Error("invalid backup")
     }
-    const profile = Object.assign(newProfile(data.profile.name, data.profile.rating), data.profile)
+    const {uid, family, familyName, synced, ...rest} = data.profile
+    const profile = Object.assign(newProfile(rest.name, rest.rating), rest)
+    if (state.profiles[profile.id]) profile.id = newProfile("", 0).id   // a copy, not a replacement
     addProfile(profile)
     return profile
 }

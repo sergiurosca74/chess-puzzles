@@ -5,10 +5,11 @@ import {pickPuzzle, parsePuzzle, preload} from "./puzzles.js"
 import {recordResult, levelForRating, currentDayStreak, dueReviews, todayKey,
     LEVEL_MIN, LEVEL_PIECES, DIFFICULTY_OFFSET} from "./progress.js"
 import {play, setSoundEnabled} from "./sound.js"
+import {$, esc, pieceSvg, toast} from "./ui.js"
+import * as sync from "./sync.js"
+import {initAccountUI, showWelcome, switchTo, accountCard, renderFamily} from "./account-ui.js"
 
-const $ = id => document.getElementById(id)
-const PIECES_SPRITE = "vendor/cm-chessboard/assets/pieces/standard.svg"
-const SEEN_LIMIT = 20000
+const SEEN_LIMIT = 10000
 
 let board = null
 let current = null          // {puzzle, review, outcome}
@@ -18,28 +19,11 @@ let loadingNext = false
 
 // ---------- helpers ----------
 
-function esc(s) {
-    return String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]))
-}
-
-function pieceSvg(piece, cls = "") {
-    return `<svg class="piece-icon ${cls}" viewBox="0 0 40 40"><use href="${PIECES_SPRITE}#${piece}"/></svg>`
-}
-
 function translateStatic() {
     document.querySelectorAll("[data-t]").forEach(el => {
         el.textContent = t(el.dataset.t)
     })
     document.title = t("appName")
-}
-
-let toastTimer = null
-function toast(text) {
-    const el = $("toast")
-    el.textContent = text
-    el.hidden = false
-    clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => (el.hidden = true), 2500)
 }
 
 function profile() {
@@ -50,7 +34,7 @@ function profile() {
 
 function showView(name) {
     currentView = name
-    for (const v of ["welcome", "train", "progress", "settings"]) {
+    for (const v of ["welcome", "train", "progress", "family", "settings"]) {
         $("view-" + v).hidden = v !== name
     }
     $("tabs").hidden = name === "welcome"
@@ -58,6 +42,7 @@ function showView(name) {
     document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === name))
     if (name === "progress") renderProgress()
     if (name === "settings") renderSettings()
+    if (name === "family") renderFamily()
     if (name === "train") startTraining()
     window.scrollTo(0, 0)
 }
@@ -68,44 +53,23 @@ function renderPlayerChip() {
     $("playerChip").innerHTML = `${pieceSvg("w" + LEVEL_PIECES[p.level])}<span>${esc(p.name)}</span>`
 }
 
-// ---------- welcome / add player ----------
+// ---------- players ----------
 
-function showWelcome() {
-    const select = $("welcomeLang")
-    select.innerHTML = Object.entries(LANGUAGES)
-        .map(([code, name]) => `<option value="${code}" ${code === getLanguage() ? "selected" : ""}>${name}</option>`).join("")
-    $("welcomeName").value = ""
-    $("welcomeName").placeholder = t("namePlaceholder")
-    $("welcomeError").hidden = true
-    $("welcomeCancel").hidden = !profile()
-    showView("welcome")
+/** A player was added, chosen or loaded: start training with them. */
+function onPlayerReady() {
+    current = null
+    puzzlesSinceReview = 0
+    renderPlayerChip()
+    if (board) updateStatsBar()
+    showView("train")
 }
 
-function setupWelcome() {
-    $("welcomeLang").addEventListener("change", e => {
-        store.prefs().language = e.target.value
-        store.save()
-        setLanguage(e.target.value)
-        translateStatic()
-        $("welcomeName").placeholder = t("namePlaceholder")
-    })
-    $("welcomeCancel").addEventListener("click", () => showView("settings"))
-    $("welcomeForm").addEventListener("submit", e => {
-        e.preventDefault()
-        const name = $("welcomeName").value.trim()
-        if (!name) {
-            $("welcomeError").textContent = t("nameNeeded")
-            $("welcomeError").hidden = false
-            return
-        }
-        const rating = Number(new FormData(e.target).get("start")) || 400
-        const p = store.newProfile(name, rating)
-        p.level = levelForRating(rating)
-        store.addProfile(p)
-        current = null
-        renderPlayerChip()
-        showView("train")
-    })
+function changeLanguage(lang) {
+    store.prefs().language = lang
+    store.save({profileChanged: false})
+    setLanguage(lang)
+    translateStatic()
+    refreshTrainTexts()
 }
 
 // ---------- training ----------
@@ -231,7 +195,8 @@ async function nextPuzzle() {
             if (p.seen.length > SEEN_LIMIT) p.seen.splice(0, p.seen.length - SEEN_LIMIT)
         }
         p.current = {p: puzzle.raw, review}
-        store.save()
+        // opening a puzzle is not progress: it must not make an old copy look newer than one from another device
+        store.saveQuietly()
         current = {puzzle, review, outcome: null, solutionShown: false}
         renderPuzzleInfo()
         updateButtons()
@@ -402,6 +367,7 @@ function renderSettings() {
         </button>`).join("")
     $("view-settings").innerHTML = `
         <h1>${t("settingsTitle")}</h1>
+        <div id="accountSlot"></div>
         <div class="card">
             <h2>${t("switchPlayer")}</h2>
             <div class="players">${players}</div>
@@ -429,29 +395,27 @@ function renderSettings() {
                 <label class="btn">${t("importProgress")}<input type="file" id="importFile" accept=".json,application/json" hidden></label>
             </div>
         </div>
-        <div class="card">
+        ${p.uid ? "" : `<div class="card">
             <button type="button" class="btn danger" id="deleteBtn">${t("deletePlayer")}: ${esc(p.name)}</button>
-        </div>
+        </div>`}
         <p class="muted small">${t("credits")}</p>
         <p class="muted small">${t("installHint")}</p>`
 
     const v = $("view-settings")
-    v.querySelectorAll("[data-player]").forEach(b => b.addEventListener("click", () => {
+    const card = accountCard()
+    if (card) $("accountSlot").replaceWith(card)
+    v.querySelectorAll("[data-player]").forEach(b => b.addEventListener("click", async () => {
         if (b.dataset.player === p.id) return
-        store.setActive(b.dataset.player)
+        if (!(await switchTo(b.dataset.player))) return
         current = null
         puzzlesSinceReview = 0
         renderPlayerChip()
         renderSettings()
         toast(profile().name)
     }))
-    $("addPlayerBtn").addEventListener("click", showWelcome)
+    $("addPlayerBtn").addEventListener("click", () => showWelcome())
     $("setLang").addEventListener("change", e => {
-        prefs.language = e.target.value
-        store.save()
-        setLanguage(e.target.value)
-        translateStatic()
-        refreshTrainTexts()
+        changeLanguage(e.target.value)
         renderSettings()
     })
     v.querySelectorAll(".segmented").forEach(seg => seg.addEventListener("click", e => {
@@ -467,11 +431,13 @@ function renderSettings() {
                 break
             case "sound":
                 prefs.sound = val === "1"
+                store.save({profileChanged: false})
                 setSoundEnabled(prefs.sound)
                 if (prefs.sound) play("good")
                 break
             case "legalMoves":
                 prefs.legalMoves = val === "1"
+                store.save({profileChanged: false})
                 if (board) board.showLegalMoves = prefs.legalMoves
                 break
         }
@@ -480,7 +446,7 @@ function renderSettings() {
     }))
     v.querySelectorAll("[data-style]").forEach(b => b.addEventListener("click", () => {
         prefs.boardStyle = b.dataset.style
-        store.save()
+        store.save({profileChanged: false})
         if (board) board.setBoardStyle(prefs.boardStyle)
         v.querySelectorAll("[data-style]").forEach(x => x.classList.toggle("active", x === b))
     }))
@@ -497,15 +463,13 @@ function renderSettings() {
         if (!file) return
         try {
             store.importProfile(await file.text())
-            current = null
-            renderPlayerChip()
-            renderSettings()
+            onPlayerReady()
             toast(t("importDone"))
         } catch (err) {
             toast(t("importFailed"))
         }
     })
-    $("deleteBtn").addEventListener("click", () => {
+    $("deleteBtn")?.addEventListener("click", () => {
         if (!confirm(t("deleteConfirm", {name: p.name}))) return
         store.deleteProfile(p.id)
         current = null
@@ -525,10 +489,16 @@ function init() {
     setLanguage(prefs.language || detectLanguage())
     setSoundEnabled(prefs.sound)
     translateStatic()
-    setupWelcome()
+    initAccountUI({showView, onPlayerReady, setLanguage: changeLanguage})
     setupTraining()
     document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)))
     $("playerChip").addEventListener("click", () => showView("settings"))
+    sync.start(() => {
+        // a newer copy of the progress came from another device
+        renderPlayerChip()
+        if (board) updateStatsBar()
+        if (currentView === "progress" || currentView === "settings") showView(currentView)
+    })
     if (profile()) {
         renderPlayerChip()
         showView("train")

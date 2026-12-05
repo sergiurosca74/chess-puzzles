@@ -1,6 +1,6 @@
 // Offline support: the app itself is cached on install, puzzle files as they are used.
 // Bump VERSION whenever any app file changes, so phones pick up the new version.
-const VERSION = "v1"
+const VERSION = "v2"
 const SHELL = "shell-" + VERSION
 const PUZZLES = "puzzles-v1"   // bump only when the puzzle files are rebuilt
 
@@ -13,13 +13,18 @@ const SHELL_FILES = [
     "icons/icon-maskable-512.png",
     "icons/icon.svg",
     "index.html",
+    "js/account-ui.js",
     "js/app.js",
+    "js/cloud.js",
+    "js/firebase-config.js",
     "js/i18n.js",
     "js/progress.js",
     "js/puzzle-board.js",
     "js/puzzles.js",
     "js/sound.js",
     "js/store.js",
+    "js/sync.js",
+    "js/ui.js",
     "manifest.webmanifest",
     "vendor/chess.js/chess.js",
     "vendor/cm-chessboard/assets/chessboard.css",
@@ -41,6 +46,7 @@ const SHELL_FILES = [
     "vendor/cm-chessboard/src/view/ChessboardView.js",
     "vendor/cm-chessboard/src/view/PositionAnimationsQueue.js",
     "vendor/cm-chessboard/src/view/VisualMoveInput.js",
+    "vendor/firebase/firebase.js",
 ]
 
 self.addEventListener("install", event => {

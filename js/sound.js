@@ -7,7 +7,13 @@ export function setSoundEnabled(on) {
     enabled = on
 }
 
+// Browsers only allow sound after the user has touched the page: unlock it on the first touch.
+document.addEventListener("pointerdown", () => {
+    if (enabled) audio()
+}, {once: true, capture: true})
+
 function audio() {
+    if (!ctx && !navigator.userActivation?.hasBeenActive) return null
     if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext
         if (!AC) return null

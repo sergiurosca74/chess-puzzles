@@ -28,8 +28,25 @@ from a 9-year-old beginner up to strong adult players.
 2. Puzzle files from the Lichess database — done
 3. Rating, puzzle choice, levels, streaks, daily goal, review of missed puzzles — done
 4. English/Romanian, phone layout, install and offline support — done
-5. Firebase: family login, progress sync between devices, family leaderboard
+5. Firebase: family login, progress sync between devices, family leaderboard — done
 6. Tournaments
+
+## Online accounts (step 5)
+
+- Welcome screen: create a family, join a family (with its code), log in on another device,
+  or play on this device only. A local player can connect to a family later from Settings,
+  keeping their progress.
+- Firebase login is email/password underneath: the email is made from the name and family
+  code (`<name>.<code>@chess-puzzles.example.com`, never used for mail) and the password
+  from the code and PIN. A name can be used once per family.
+- Firestore: `families/{code}` (name), `families/{code}/members/{uid}` (name and scores,
+  readable by anyone with the code, written only by that player), `users/{uid}`
+  (full progress as JSON, only that player). Rules in `firestore.rules`.
+- Progress is saved on the device first and uploaded a few seconds after each change,
+  when the app is hidden, and when the device comes back online. On start and login, the
+  newer of the device and online copies wins (one player playing on two devices at the
+  same moment can lose the older device's last puzzles).
+- Several players can share a device; switching to an online player asks for their PIN.
 
 ## Tournaments (step 6)
 
