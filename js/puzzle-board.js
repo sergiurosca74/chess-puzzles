@@ -31,11 +31,15 @@ export class PuzzleBoard {
      *  "turn"     – the player must find a move
      *  "good"     – a correct move, the puzzle continues
      *  "solved"   – the puzzle is solved
-     *  "missed"   – a wrong move; the puzzle is over
+     *  "missed"   – the first wrong move; the puzzle counts as missed
+     *  "wrong"    – another wrong move after that
+     *  "retry"    – the wrong move was taken back; the player may try again
      *  "solution" – the solution has been played out
+     * With retryAfterMiss false (tournaments), a wrong move ends the puzzle.
      */
-    constructor(element, {onEvent, boardStyle = "green", language = "en"} = {}) {
+    constructor(element, {onEvent, boardStyle = "green", language = "en", retryAfterMiss = true} = {}) {
         this.onEvent = onEvent || (() => {})
+        this.retryAfterMiss = retryAfterMiss
         this.showLegalMoves = true
         this.gen = 0
         this.board = new Chessboard(element, {
@@ -71,6 +75,8 @@ export class PuzzleBoard {
         this.usedHint = false
         this.lastMove = null
         this.finished = false
+        this.failed = false     // a wrong move was made
+        this.solved = false
         this.board.disableMoveInput()
         this.board.removeMarkers()
         this.board.removeArrows()
@@ -159,6 +165,7 @@ export class PuzzleBoard {
             this.index++
             if (this.index >= this.puzzle.moves.length || this.chess.isCheckmate()) {
                 this.finish()
+                this.solved = true
                 this.board.addMarker(MARK.good, move.to)
                 play("solved")
                 this.onEvent({type: "solved"})
@@ -178,16 +185,28 @@ export class PuzzleBoard {
         }
 
         // wrong move: show it briefly, then take it back
-        this.finish()
+        const first = !this.failed
+        this.failed = true
+        if (this.retryAfterMiss) {
+            this.board.disableMoveInput()
+            this.board.removeLegalMovesMarkers()
+        } else {
+            this.finish()
+        }
         this.board.addMarker(MARK.wrong, move.to)
         play("wrong")
-        this.onEvent({type: "missed"})
+        this.onEvent({type: first ? "missed" : "wrong"})
         await this.wait(900)
         if (gen !== this.gen) return
         this.chess.undo()
         this.board.removeMarkers(MARK.wrong)
         if (this.lastMove) this.markLastMove(this.lastMove.from, this.lastMove.to)
         await this.board.setPosition(this.chess.fen(), true)
+        if (gen !== this.gen || this.finished) return
+        if (this.retryAfterMiss) {
+            this.enableInput()
+            this.onEvent({type: "retry"})
+        }
     }
 
     finish() {

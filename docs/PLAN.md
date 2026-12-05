@@ -15,9 +15,9 @@ from a 9-year-old beginner up to strong adult players.
   (difficulty setting: easier / normal / harder).
 - Six levels: Pawn, Knight, Bishop, Rook, Queen, King (at rating 0, 600, 900, 1200, 1500, 1900).
   A level, once reached, is kept.
-- A wrong move is a miss: the puzzle ends and the player goes on to a new one
-  (in training they may first look at the solution). Missed puzzles come back for review
-  after 1, 3 and 7 days.
+- In training, a wrong move makes the puzzle count as missed, but the move is taken back and
+  the player can keep trying (with hints, or look at the solution) before going on.
+  Missed puzzles come back for review after 1, 3 and 7 days.
 - Hints: first the piece to move, then the move itself. A puzzle solved with a hint gives no rating points.
 - Online accounts and sync: Firebase (free plan; it does not pause when unused, unlike Supabase's).
   Login with family code, name and 4-digit PIN.

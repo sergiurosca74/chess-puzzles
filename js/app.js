@@ -132,13 +132,13 @@ function showDelta(delta) {
 }
 
 function updateButtons() {
-    const playing = current && !current.outcome
-    const helpAllowed = playing && !board.finished
-    $("hintBtn").disabled = !helpAllowed || board.hintLevel >= 2
+    // help and the solution stay available while the puzzle is still on the board, also after a miss
+    const onBoard = current && board && !board.finished
+    $("hintBtn").disabled = !onBoard || board.hintLevel >= 2
     $("hintBtn").textContent = board && board.hintLevel >= 1 ? t("hintMore") : t("hint")
-    $("solutionBtn").disabled = !current || current.solutionShown || (playing && board.finished)
+    $("solutionBtn").disabled = !onBoard
+    $("solutionBtn").hidden = !!(board && board.solved)
     $("nextBtn").hidden = !current || !current.outcome
-    $("solutionBtn").hidden = current && current.outcome === "solved"
 }
 
 function renderPuzzleInfo() {
@@ -239,18 +239,28 @@ function onBoardEvent(e) {
             setStatus(current.review ? "reviewInfo" : "opponentMoving")
             break
         case "turn":
-            if (!current.outcome) setStatus(turnKey(), "turn")
+            setStatus(turnKey(), "turn")
             break
         case "good":
             setStatus("goodMove", "good")
             break
         case "solved":
-            setStatus(board.usedHint ? "solvedWithHint" : "solved", "good")
-            finishPuzzle(board.usedHint ? "hint" : "solved")
+            if (current.outcome === "missed") {
+                setStatus("solvedAfterMiss", "good")
+            } else {
+                setStatus(board.usedHint ? "solvedWithHint" : "solved", "good")
+                finishPuzzle(board.usedHint ? "hint" : "solved")
+            }
             break
         case "missed":
             setStatus("missed", "bad")
             finishPuzzle("missed")
+            break
+        case "wrong":
+            setStatus("wrongAgain", "bad")
+            break
+        case "retry":
+            setStatus("missedTryAgain", "bad")
             break
         case "solution":
             setStatus("solutionShown")
