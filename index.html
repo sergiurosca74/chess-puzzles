@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Chess Puzzles</title>
+    <meta name="theme-color" content="#2f6f4f">
+    <meta name="description" content="Chess puzzles for the whole family, from beginner to expert.">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="stylesheet" href="vendor/cm-chessboard/assets/chessboard.css">
+    <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/markers/markers.css">
+    <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/arrows/arrows.css">
+    <link rel="stylesheet" href="vendor/cm-chessboard/assets/extensions/promotion-dialog/promotion-dialog.css">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+    <header class="topbar">
+        <div class="brand"><img src="icons/icon.svg" alt=""><span data-t="appName"></span></div>
+        <button class="player-chip" id="playerChip" type="button"></button>
+    </header>
+
+    <!-- First start, and "add player" -->
+    <section id="view-welcome" class="view page" hidden>
+        <h1 data-t="welcomeTitle"></h1>
+        <p class="lead" data-t="welcomeText"></p>
+        <form id="welcomeForm" class="card form">
+            <label><span data-t="language"></span>
+                <select id="welcomeLang"></select>
+            </label>
+            <label><span data-t="yourName"></span>
+                <input id="welcomeName" maxlength="24" autocomplete="off" required>
+            </label>
+            <fieldset>
+                <legend data-t="startLevelQuestion"></legend>
+                <label class="choice"><input type="radio" name="start" value="400" checked><span data-t="start400"></span></label>
+                <label class="choice"><input type="radio" name="start" value="800"><span data-t="start800"></span></label>
+                <label class="choice"><input type="radio" name="start" value="1200"><span data-t="start1200"></span></label>
+                <label class="choice"><input type="radio" name="start" value="1600"><span data-t="start1600"></span></label>
+            </fieldset>
+            <p class="error" id="welcomeError" hidden></p>
+            <div class="row">
+                <button type="button" class="btn big" id="welcomeCancel" data-t="cancel" hidden></button>
+                <button type="submit" class="btn primary big" data-t="startButton"></button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Training -->
+    <section id="view-train" class="view train" hidden>
+        <div class="stats-bar">
+            <div class="level-badge" id="levelBadge"></div>
+            <div class="stat"><small data-t="rating"></small><b id="ratingValue"></b><span id="ratingDelta" class="delta"></span></div>
+            <div class="stat"><small data-t="streak"></small><b id="streakValue"></b></div>
+            <div class="stat goal"><small data-t="today"></small><b id="todayValue"></b>
+                <div class="goal-bar"><div id="goalFill"></div></div></div>
+        </div>
+        <div class="train-main">
+            <div class="board-wrap"><div id="board"></div></div>
+            <div class="side">
+                <div class="status" id="status"></div>
+                <div class="buttons">
+                    <button class="btn" id="hintBtn" type="button" data-t="hint"></button>
+                    <button class="btn" id="solutionBtn" type="button" data-t="showSolution"></button>
+                    <button class="btn primary" id="nextBtn" type="button" data-t="nextPuzzle"></button>
+                </div>
+                <div class="puzzle-info" id="puzzleInfo"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Progress -->
+    <section id="view-progress" class="view page" hidden></section>
+
+    <!-- Settings -->
+    <section id="view-settings" class="view page" hidden></section>
+
+    <nav class="tabs" id="tabs">
+        <button type="button" data-view="train"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z" fill="none"/><path d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M13 4h7v7h-7zM4 13h7v7H4z" opacity=".35"/></svg><span data-t="tabTrain"></span></button>
+        <button type="button" data-view="progress"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg><span data-t="tabProgress"></span></button>
+        <button type="button" data-view="settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 2.1-1.9-.4a6.8 6.8 0 0 0-.7-1.7l1.1-1.6-1.8-1.8-1.6 1.1a6.8 6.8 0 0 0-1.7-.7l-.4-1.9h-2.6l-.4 1.9a6.8 6.8 0 0 0-1.7.7L7.1 5.1 5.3 6.9l1.1 1.6a6.8 6.8 0 0 0-.7 1.7l-1.9.4v2.6l1.9.4c.1.6.4 1.2.7 1.7l-1.1 1.6 1.8 1.8 1.6-1.1c.5.3 1.1.6 1.7.7l.4 1.9h2.6l.4-1.9a6.8 6.8 0 0 0 1.7-.7l1.6 1.1 1.8-1.8-1.1-1.6c.3-.5.6-1.1.7-1.7l1.9-.4z"/></svg><span data-t="tabSettings"></span></button>
+    </nav>
+</div>
+
+<dialog id="levelDialog" class="celebrate">
+    <div class="big-piece" id="levelDialogPiece"></div>
+    <h2 data-t="levelUp"></h2>
+    <p id="levelDialogText"></p>
+    <form method="dialog"><button class="btn primary big" data-t="great"></button></form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
